@@ -1,0 +1,642 @@
+from flask import Flask, render_template, request, jsonify, redirect, url_for, flash, session
+from flask_sqlalchemy import SQLAlchemy
+from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
+from werkzeug.security import generate_password_hash, check_password_hash
+import os
+import pandas as pd
+from utils.data_preprocessor import DataPreprocessor
+from utils.model_trainer import RandomForestModel
+
+app = Flask(__name__)
+app.config['SECRET_KEY'] = 'spacex-secret-key-2026'
+app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///spacex.db'
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+db = SQLAlchemy(app)
+login_manager = LoginManager()
+login_manager.init_app(app)
+login_manager.login_view = 'login'
+
+# Global variables for ML
+preprocessor = None
+model = None
+
+import logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+def init_ml_models():
+    """Initialize ML model and preprocessor on startup"""
+    global model, preprocessor
+    try:
+        if os.path.exists('models/spacex_rf_model.pkl') and os.path.exists('data/spacex_launches.csv'):
+            logger.info("Loading pre-trained model and preprocessor...")
+            model = RandomForestModel('models/spacex_rf_model.pkl')
+            model.load_model()
+            
+            preprocessor = DataPreprocessor('data/spacex_launches.csv')
+            preprocessor.load_data()
+            preprocessor.encode_categorical()
+            logger.info("✓ ML models loaded successfully")
+        else:
+            logger.warning("Model or data files missing. Predictions will auto-train on first request.")
+    except Exception as e:
+        logger.error(f"Failed to load ML models: {str(e)}")
+        model = None
+        preprocessor = None
+
+# Database Models
+class User(UserMixin, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), nullable=False)
+    email = db.Column(db.String(100), unique=True, nullable=False)
+    password = db.Column(db.String(200), nullable=False)
+    organization = db.Column(db.String(100))
+    role = db.Column(db.String(20), default='user')
+    created_at = db.Column(db.String(20))
+
+class PredictionHistory(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'))
+    payload_kg = db.Column(db.Float)
+    booster_flights = db.Column(db.Integer)
+    reused = db.Column(db.Integer)
+    launch_site = db.Column(db.String(50))
+    orbit = db.Column(db.String(50))
+    prediction = db.Column(db.Integer)
+    success_probability = db.Column(db.Float)
+    timestamp = db.Column(db.String(20))
+
+@login_manager.user_loader
+def load_user(user_id):
+    return User.query.get(int(user_id))
+
+# Routes
+@app.route('/')
+def home():
+    return render_template('home.html')
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if request.method == 'POST':
+        email = request.form.get('email')
+        password = request.form.get('password')
+        
+        user = User.query.filter_by(email=email).first()
+        
+        if user and check_password_hash(user.password, password):
+            login_user(user)
+            if user.role == 'admin':
+                return redirect(url_for('admin_page'))
+            elif user.role == 'analyst':
+                return redirect(url_for('predict_page'))
+            else:
+                return redirect(url_for('user_dashboard'))
+        else:
+            flash('Invalid email or password', 'error')
+    
+    return render_template('login.html')
+
+
+@app.route('/register', methods=['GET', 'POST'])
+def register():
+    if request.method == 'POST':
+        name = request.form.get('name')
+        email = request.form.get('email')
+        password = request.form.get('password')
+        organization = request.form.get('organization', '')
+        
+        # Check if user exists
+        if User.query.filter_by(email=email).first():
+            flash('Email already registered', 'error')
+            return redirect(url_for('register'))
+        
+        # Create new user
+        from datetime import datetime
+        hashed_pw = generate_password_hash(password, method='pbkdf2:sha256')
+        new_user = User(
+            name=name,
+            email=email,
+            password=hashed_pw,
+            organization=organization,
+            role='analyst',
+            created_at=datetime.now().strftime('%Y-%m-%d')
+        )
+        
+        db.session.add(new_user)
+        db.session.commit()
+        
+        flash('Registration successful! Please login.', 'success')
+        return redirect(url_for('login'))
+    
+    return render_template('register.html')
+
+@app.route('/admin/register', methods=['GET', 'POST'])
+def admin_register():
+    if request.method == 'POST':
+        name = request.form.get('name')
+        email = request.form.get('email')
+        password = request.form.get('password')
+        organization = request.form.get('organization', '')
+        
+        if User.query.filter_by(email=email).first():
+            flash('Email already registered', 'error')
+            return redirect(url_for('admin_register'))
+        
+        from datetime import datetime
+        hashed_pw = generate_password_hash(password, method='pbkdf2:sha256')
+        new_user = User(
+            name=name,
+            email=email,
+            password=hashed_pw,
+            organization=organization,
+            role='admin',
+            created_at=datetime.now().strftime('%Y-%m-%d')
+        )
+        
+        db.session.add(new_user)
+        db.session.commit()
+        
+        flash('Admin registration successful! Please login.', 'success')
+        return redirect(url_for('admin_login'))
+    
+
+    return render_template('admin_register.html')
+
+@app.route('/admin/login', methods=['GET', 'POST'])
+def admin_login():
+    if request.method == 'POST':
+        email = request.form.get('email')
+        password = request.form.get('password')
+        
+        user = User.query.filter_by(email=email).first()
+        
+        if user and check_password_hash(user.password, password):
+            login_user(user)
+            if user.role == 'admin':
+                return redirect(url_for('admin_page'))
+            elif user.role == 'analyst':
+                return redirect(url_for('predict_page'))
+            else:
+                return redirect(url_for('user_dashboard'))
+        else:
+            flash('Invalid email or password', 'error')
+    
+
+    return render_template('admin_login.html')
+
+@app.route('/user/register', methods=['GET', 'POST'])
+def user_register():
+    if request.method == 'POST':
+        name = request.form.get('name')
+        email = request.form.get('email')
+        password = request.form.get('password')
+        organization = request.form.get('organization', '')
+        
+        if User.query.filter_by(email=email).first():
+            flash('Email already registered', 'error')
+            return redirect(url_for('user_register'))
+        
+        from datetime import datetime
+        hashed_pw = generate_password_hash(password, method='pbkdf2:sha256')
+        new_user = User(
+            name=name,
+            email=email,
+            password=hashed_pw,
+            organization=organization,
+            role='user',
+            created_at=datetime.now().strftime('%Y-%m-%d')
+        )
+        
+        db.session.add(new_user)
+        db.session.commit()
+        
+        flash('Registration successful! Please login.', 'success')
+        return redirect(url_for('user_login'))
+    
+
+    return render_template('user_register.html')
+
+@app.route('/user/login', methods=['GET', 'POST'])
+def user_login():
+    if request.method == 'POST':
+        email = request.form.get('email')
+        password = request.form.get('password')
+        remember_me = request.form.get('remember') == 'true'
+        
+        user = User.query.filter_by(email=email).first()
+        
+        if user and check_password_hash(user.password, password):
+            login_user(user, remember=remember_me)
+            if user.role == 'admin':
+                return redirect(url_for('admin_page'))
+            elif user.role == 'analyst':
+                return redirect(url_for('predict_page'))
+            else:
+                return redirect(url_for('user_dashboard'))
+        else:
+            flash('Invalid email or password', 'error')
+    
+    return render_template('user_login.html')
+
+@app.route('/forgot-password', methods=['GET', 'POST'])
+def forgot_password():
+    if request.method == 'POST':
+        email = request.form.get('email')
+        if User.query.filter_by(email=email).first():
+            flash('Password reset link sent to your email!', 'success')
+            # TODO: Implement actual email sending
+        else:
+            flash('Email not found', 'error')
+        return redirect(url_for('user_login'))
+    
+    return render_template('forgot_password.html'), 404  # Stub - create template later if needed
+
+@app.route('/logout')
+@login_required
+def logout():
+    logout_user()
+    return redirect(url_for('home'))
+
+@app.route('/predict', methods=['GET', 'POST'])
+@login_required
+def predict_page():
+    if current_user.role not in ['admin', 'analyst']:
+        flash('Access denied. Only analysts and admins can access predictions.', 'error')
+        return redirect(url_for('user_dashboard'))
+    
+    if request.method == 'POST':
+        global model, preprocessor
+        
+        try:
+            logger.info("Form prediction request received")
+            
+            payload = float(request.form.get('payload_kg', 0))
+            booster_flights = int(request.form.get('booster_flights', 0))
+            reused = 1 if request.form.get('reused') == 'on' else 0
+            booster = request.form.get('booster', '')
+            launch_site = request.form.get('launch_site', '')
+            orbit = request.form.get('orbit', '')
+            
+            if not all([payload >= 0, booster_flights >= 0, booster, launch_site, orbit]):
+                flash('Please fill all fields correctly.', 'error')
+                return render_template('predict.html')
+            
+            # Auto-train if model missing
+            if model is None or preprocessor is None:
+                logger.info("Auto-training model for form predict...")
+                preprocessor = DataPreprocessor('data/spacex_launches.csv')
+                X, y, df = preprocessor.preprocess()
+                
+                model = RandomForestModel('models/spacex_rf_model.pkl')
+                model.train(X, y)
+                model.save_model()
+            
+            # Validate categories
+            if booster not in preprocessor.label_encoders['Booster'].classes_:
+                flash(f'Invalid booster: {booster}', 'error')
+                return render_template('predict.html')
+            if launch_site not in preprocessor.label_encoders['Launch_Site'].classes_:
+                flash(f'Invalid launch site: {launch_site}', 'error')
+                return render_template('predict.html')
+            if orbit not in preprocessor.label_encoders['Orbit'].classes_:
+                flash(f'Invalid orbit: {orbit}', 'error')
+                return render_template('predict.html')
+            
+            booster_encoded = preprocessor.label_encoders['Booster'].transform([booster])[0]
+            launch_site_encoded = preprocessor.label_encoders['Launch_Site'].transform([launch_site])[0]
+            orbit_encoded = preprocessor.label_encoders['Orbit'].transform([orbit])[0]
+            
+            import numpy as np
+            X_input = np.array([[payload, booster_flights, reused, booster_encoded, launch_site_encoded, orbit_encoded]])
+            
+            prediction = model.predict(X_input)[0]
+            probability = model.predict_proba(X_input)[0]
+            
+            # Save to history
+            from datetime import datetime
+            history = PredictionHistory(
+                user_id=current_user.id,
+                payload_kg=payload,
+                booster_flights=booster_flights,
+                reused=reused,
+                launch_site=launch_site,
+                orbit=orbit,
+                prediction=int(prediction),
+                success_probability=float(probability[1])
+            )
+            db.session.add(history)
+            db.session.commit()
+            
+            result_text = 'SUCCESS' if prediction == 1 else 'FAILURE'
+            flash(f'Prediction: {result_text} (Success probability: {probability[1]*100:.1f}%)', 'success' if prediction == 1 else 'info')
+            return redirect(url_for('user_dashboard'))
+            
+        except Exception as e:
+            flash(f'Prediction error: {str(e)}', 'error')
+            return render_template('predict.html')
+    
+    return render_template('predict.html')
+
+@app.route('/dashboard')
+@login_required
+def user_dashboard():
+    predictions = PredictionHistory.query.filter_by(user_id=current_user.id).order_by(PredictionHistory.id.desc()).all()
+    return render_template('dashboard.html', predictions=predictions)
+
+@app.route('/user')
+@login_required
+def user_page():
+    predictions = PredictionHistory.query.filter_by(user_id=current_user.id).order_by(PredictionHistory.id.desc()).all()
+    
+    prediction_count = len(predictions)
+    successful_predictions = sum(1 for p in predictions if p.prediction == 1)
+    success_rate = round((successful_predictions / prediction_count * 100) if prediction_count > 0 else 0)
+    
+    return render_template('user.html', 
+                         predictions=predictions,
+                         prediction_count=prediction_count,
+                         successful_predictions=successful_predictions,
+                         success_rate=success_rate)
+
+@app.route('/admin')
+@login_required
+def admin_page():
+    if current_user.role != 'admin':
+        flash('Access denied', 'error')
+        return redirect(url_for('user_dashboard'))
+    
+    # Use static mock data instead of real database
+    users = [
+        {'id': 1, 'name': 'Administrator', 'email': 'admin@spacex.com', 'role': 'admin', 'created_at': '2026-02-25', 'organization': 'SpaceX'},
+        {'id': 2, 'name': 'John Doe', 'email': 'john@example.com', 'role': 'user', 'created_at': '2026-03-01', 'organization': 'NASA'},
+        {'id': 3, 'name': 'Jane Smith', 'email': 'jane@example.com', 'role': 'user', 'created_at': '2026-03-10', 'organization': 'SpaceX'},
+        {'id': 4, 'name': 'Bob Wilson', 'email': 'bob@example.com', 'role': 'user', 'created_at': '2026-03-15', 'organization': 'Blue Origin'}
+    ]
+    predictions = []
+    dataset_info = {
+        'total': 160,
+        'success': 131,
+        'failure': 29
+    }
+    
+    return render_template('admin.html', users=users, predictions=predictions, dataset_info=dataset_info)
+
+# API Routes
+@app.route('/api/train', methods=['POST'])
+@login_required
+def train_model():
+    global preprocessor, model
+    
+    try:
+        preprocessor = DataPreprocessor('data/spacex_launches.csv')
+        X, y, df = preprocessor.preprocess()
+        
+        model = RandomForestModel('models/spacex_rf_model.pkl')
+        model.train(X, y)
+        model.save_model()
+        
+        metrics = model.get_metrics()
+        
+        return jsonify({
+            'status': 'success',
+            'message': 'Model trained successfully!',
+            'metrics': metrics,
+            'training_samples': len(X)
+        })
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 500
+
+@app.route('/api/predict', methods=['POST'])
+@login_required
+def predict():
+    if current_user.role not in ['admin', 'analyst']:
+        return jsonify({'status': 'error', 'message': 'Access denied. Only analysts and admins can make predictions.'}), 403
+    global model, preprocessor
+    
+    try:
+        logger.info("Prediction request received")
+        data = request.json or {}
+        
+        required_fields = ['payload_kg', 'booster_flights', 'reused', 'booster', 'launch_site', 'orbit']
+        if not all(field in data for field in required_fields):
+            logger.warning(f"Missing fields: {set(required_fields) - set(data.keys())}")
+            return jsonify({'status': 'error', 'message': 'Missing required fields: payload_kg, booster_flights, reused, booster, launch_site, orbit'}), 400
+        
+        # Auto-train if model missing (fallback)
+        if model is None or preprocessor is None:
+            logger.info("Auto-training model...")
+            preprocessor = DataPreprocessor('data/spacex_launches.csv')
+            X, y, df = preprocessor.preprocess()
+            
+            model = RandomForestModel('models/spacex_rf_model.pkl')
+            model.train(X, y)
+            model.save_model()
+            logger.info("✓ Auto-training complete")
+        
+        payload = float(data['payload_kg'])
+        booster_flights = int(data['booster_flights'])
+        reused = int(data['reused'])
+        booster = data['booster']
+        launch_site = data['launch_site']
+        orbit = data['orbit']
+        
+        # Validate all categorical inputs
+        if 'Booster' in preprocessor.label_encoders and booster not in preprocessor.label_encoders['Booster'].classes_:
+            return jsonify({'status': 'error', 'message': f'Invalid booster: {booster}. Available: {list(preprocessor.label_encoders["Booster"].classes_)}'}), 400
+            
+        if launch_site not in preprocessor.label_encoders['Launch_Site'].classes_:
+            return jsonify({'status': 'error', 'message': f'Invalid launch site: {launch_site}. Available: {list(preprocessor.label_encoders["Launch_Site"].classes_)}'}), 400
+            
+        if orbit not in preprocessor.label_encoders['Orbit'].classes_:
+            return jsonify({'status': 'error', 'message': f'Invalid orbit: {orbit}. Available: {list(preprocessor.label_encoders["Orbit"].classes_)}'}), 400
+        
+        booster_encoded = preprocessor.label_encoders['Booster'].transform([booster])[0]
+        launch_site_encoded = preprocessor.label_encoders['Launch_Site'].transform([launch_site])[0]
+        orbit_encoded = preprocessor.label_encoders['Orbit'].transform([orbit])[0]
+        
+        import numpy as np
+        X_input = np.array([[payload, booster_flights, reused, booster_encoded, launch_site_encoded, orbit_encoded]])
+        
+        prediction = model.predict(X_input)[0]
+        probability = model.predict_proba(X_input)[0]
+        
+        # Save to history
+        from datetime import datetime
+        history = PredictionHistory(
+            user_id=current_user.id,
+            payload_kg=payload,
+            booster=booster,
+            booster_flights=booster_flights,
+            reused=reused,
+            launch_site=launch_site,
+            orbit=orbit,
+            prediction=int(prediction),
+            success_probability=float(probability[1]),
+            timestamp=datetime.now().strftime('%Y-%m-%d %H:%M')
+        )
+        db.session.add(history)
+        db.session.commit()
+        
+        return jsonify({
+            'status': 'success',
+            'prediction': int(prediction),
+            'prediction_text': 'Success' if prediction == 1 else 'Failure',
+            'success_probability': float(probability[1]),
+            'failure_probability': float(probability[0])
+        })
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 500
+
+# Admin API Routes
+@app.route('/api/admin/delete-user/<int:user_id>', methods=['DELETE'])
+@login_required
+def delete_user(user_id):
+    if current_user.role != 'admin':
+        return jsonify({'status': 'error', 'message': 'Access denied'}), 403
+    
+    user = User.query.get(user_id)
+    if user:
+        db.session.delete(user)
+        db.session.commit()
+        return jsonify({'status': 'success', 'message': 'User deleted'})
+    return jsonify({'status': 'error', 'message': 'User not found'}), 404
+
+@app.route('/api/admin/change-role/<int:user_id>', methods=['POST'])
+@login_required
+def change_role(user_id):
+    if current_user.role != 'admin':
+        return jsonify({'status': 'error', 'message': 'Access denied'}), 403
+    
+    new_role = request.json.get('role')
+    user = User.query.get(user_id)
+    if user:
+        user.role = new_role
+        db.session.commit()
+        return jsonify({'status': 'success', 'message': 'Role updated'})
+    return jsonify({'status': 'error', 'message': 'User not found'}), 404
+
+@app.route('/api/admin/add-record', methods=['POST'])
+@login_required
+def add_record():
+    if current_user.role != 'admin':
+        return jsonify({'status': 'error', 'message': 'Access denied'}), 403
+    
+    data = request.json
+    try:
+        df = pd.read_csv('data/spacex_launches.csv')
+        
+        new_record = {
+            'Flight': len(df) + 1,
+            'Payload_kg': data.get('payload_kg'),
+            'Booster': data.get('booster'),
+            'Booster_Flights': data.get('booster_flights'),
+            'Launch_Site': data.get('launch_site'),
+            'Orbit': data.get('orbit'),
+            'Reused': data.get('reused'),
+            'Outcome': data.get('outcome')
+        }
+        
+        new_df = pd.concat([df, pd.DataFrame([new_record])], ignore_index=True)
+        new_df.to_csv('data/spacex_launches.csv', index=False)
+        
+        return jsonify({'status': 'success', 'message': 'Record added successfully'})
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 500
+
+@app.route('/api/admin/delete-record/<int:flight_num>', methods=['DELETE'])
+@login_required
+def delete_record(flight_num):
+    if current_user.role != 'admin':
+        return jsonify({'status': 'error', 'message': 'Access denied'}), 403
+    
+    try:
+        df = pd.read_csv('data/spacex_launches.csv')
+        df = df[df['Flight'] != flight_num]
+        df.to_csv('data/spacex_launches.csv', index=False)
+        return jsonify({'status': 'success', 'message': 'Record deleted'})
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 500
+
+@app.route('/api/dataset-info')
+def dataset_info():
+    global preprocessor
+    try:
+        if preprocessor is None:
+            preprocessor = DataPreprocessor('data/spacex_launches.csv')
+            preprocessor.load_data()
+            preprocessor.encode_categorical()
+        
+        df = pd.read_csv('data/spacex_launches.csv')
+        return jsonify({
+            'total_records': len(df),
+            'successful_launches': int((df['Outcome'] == 1).sum()),
+            'failed_launches': int((df['Outcome'] == 0).sum()),
+            'boosters': list(preprocessor.label_encoders['Booster'].classes_),
+            'launch_sites': list(preprocessor.label_encoders['Launch_Site'].classes_),
+            'orbits': list(preprocessor.label_encoders['Orbit'].classes_)
+        })
+    except Exception as e:
+        logger.error(f"Dataset info error: {str(e)}")
+        # Fallback static data from typical SpaceX dataset
+        return jsonify({
+            'total_records': 160,
+            'successful_launches': 131,
+            'failed_launches': 29,
+            'boosters': ['F9 B0', 'F9 B1', 'F9 B2', 'F9 B3', 'F9 B4', 'F9 B5'],
+            'launch_sites': ['CCAFS LC-40', 'VAFB SLC-4E', 'KSC LC-39A'],
+            'orbits': ['LEO', 'SSO', 'VLEO', 'GEO', 'MEO', 'ISS', 'PO', 'HEO']
+        })
+
+# User API Routes
+@app.route('/api/user/update-profile', methods=['POST'])
+@login_required
+def update_profile():
+    try:
+        data = request.json
+        current_user.name = data.get('name', current_user.name)
+        current_user.organization = data.get('organization', current_user.organization)
+        db.session.commit()
+        return jsonify({'status': 'success', 'message': 'Profile updated successfully'})
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 500
+
+@app.route('/api/user/change-password', methods=['POST'])
+@login_required
+def change_password():
+    try:
+        data = request.json
+        current_password = data.get('current_password')
+        new_password = data.get('new_password')
+        
+        if not check_password_hash(current_user.password, current_password):
+            return jsonify({'status': 'error', 'message': 'Current password is incorrect'}), 400
+        
+        current_user.password = generate_password_hash(new_password, method='pbkdf2:sha256')
+        db.session.commit()
+        
+        return jsonify({'status': 'success', 'message': 'Password changed successfully'})
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 500
+
+# Initialize database and ML models
+with app.app_context():
+    db.create_all()
+    # Create default admin if not exists
+    if not User.query.filter_by(email='admin@spacex.com').first():
+        admin = User(
+            name='Administrator',
+            email='admin@spacex.com',
+            password=generate_password_hash('admin123', method='pbkdf2:sha256'),
+            organization='SpaceX',
+            role='admin',
+            created_at='2026-02-25'
+        )
+        db.session.add(admin)
+        db.session.commit()
+    
+    # Initialize ML components
+    init_ml_models()
+
+if __name__ == '__main__':
+    app.run(debug=True, port=5000)

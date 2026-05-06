@@ -1,0 +1,119 @@
+from flask import Flask, render_template, request, redirect, url_for, flash, session
+from flask_sqlalchemy import SQLAlchemy
+from werkzeug.security import generate_password_hash, check_password_hash
+import os
+import pickle
+import pandas as pd
+import numpy as np
+from sklearn.ensemble import RandomForestClassifier
+from utils.data_preprocessor import DataPreprocessor
+from utils.model_trainer import RandomForestModel
+
+app = Flask(__name__)
+app.config['SECRET_KEY'] = 'simple-key-change-in-production'
+app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///users.db'
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+db = SQLAlchemy(app)
+
+# Simple User model
+class User(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), nullable=False)
+    email = db.Column(db.String(100), unique=True, nullable=False)
+    password = db.Column(db.String(200), nullable=False)
+
+# Load ML model (simple, no global/auto-train)
+model = None
+preprocessor = None
+
+def load_model():
+    global model, preprocessor
+    try:
+        model = RandomForestModel.load('models/spacex_rf_model.pkl')
+        preprocessor = DataPreprocessor('data/spacex_launches.csv')
+        preprocessor.load_data()
+        preprocessor.preprocess()
+    except:
+        flash('Model not loaded. Run train_model.py first.', 'error')
+
+@app.route('/')
+def home():
+    return render_template('home.html')
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if request.method == 'POST':
+        email = request.form['email']
+        password = request.form['password']
+        user = User.query.filter_by(email=email).first()
+        if user and check_password_hash(user.password, password):
+            session['user_id'] = user.id
+            session['name'] = user.name
+            return redirect(url_for('predict'))
+        flash('Invalid credentials')
+    return render_template('login.html')
+
+@app.route('/logout')
+def logout():
+    session.clear()
+    return redirect(url_for('home'))
+
+@app.route('/register', methods=['GET', 'POST'])
+def register():
+    if request.method == 'POST':
+        name = request.form['name']
+        email = request.form['email']
+        password = generate_password_hash(request.form['password'])
+        if User.query.filter_by(email=email).first():
+            flash('Email already exists')
+        else:
+            user = User(name=name, email=email, password=password)
+            db.session.add(user)
+            db.session.commit()
+            flash('Registered successfully. Please login.')
+            return redirect(url_for('login'))
+    return render_template('register.html')
+
+@app.route('/predict', methods=['GET', 'POST'])
+def predict():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    
+    load_model()
+    if model is None:
+        flash('Model not available')
+        return render_template('predict.html')
+    
+    if request.method == 'POST':
+        try:
+            # Get form data
+            payload = float(request.form['payload_kg'])
+            flights = int(request.form['booster_flights'])
+            reused = 1 if request.form.get('reused') else 0
+            booster = request.form['booster']
+            site = request.form['launch_site']
+            orbit = request.form['orbit']
+            
+            # Simple encode (hardcoded for original)
+            booster_map = {'F9 B0':0, 'F9 B1':1, 'F9 B2':2, 'F9 B3':3, 'F9 B4':4, 'F9 B5':5}
+            site_map = {'CCAFS LC-40':0, 'VAFB SLC-4E':1, 'KSC LC-39A':2}
+            orbit_map = {'LEO':0, 'SSO':1, 'VLEO':2, 'GEO':3, 'MEO':4, 'ISS':5, 'PO':6, 'HEO':7}
+            
+            X = np.array([[payload, flights, reused, booster_map[booster], site_map[site], orbit_map[orbit]]])
+            pred = model.predict(X)[0]
+            prob = model.predict_proba(X)[0][1] * 100
+            
+            result = f"Prediction: {'SUCCESS' if pred else 'FAILURE'} ({prob:.1f}% success chance)"
+            flash(result)
+        except Exception as e:
+            flash(f'Error: {str(e)}')
+        return redirect(url_for('predict'))
+    
+    return render_template('predict.html', user=session.get('name'))
+
+with app.app_context():
+    db.create_all()
+
+if __name__ == '__main__':
+    app.run(debug=True)

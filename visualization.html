@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Launch Prediction Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 30px;
+            background: radial-gradient(circle at top, #001529, #000814 120%);
+            font-family: 'Orbitron', sans-serif;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        h2 {
+            font-size: 32px;
+            color: #00fff0;
+            text-shadow: 0 0 10px #00fff0, 0 0 20px #00e0ff;
+            margin-bottom: 30px;
+        }
+        .chart-container {
+            width: 550px;
+            height: 450px;
+            position: relative;
+        }
+        .stats {
+            margin-top: 20px;
+            font-size: 18px;
+        }
+        .stats span {
+            font-weight: bold;
+            color: #00ffcc;
+            text-shadow: 0 0 5px #00ffcc;
+        }
+    </style>
+</head>
+<body>
+
+<h2>🚀 Launch Prediction Dashboard</h2>
+
+<div class="chart-container">
+    <canvas id="resultChart"></canvas>
+</div>
+
+<div class="stats">
+    Total Predictions: <span id="total">0</span> |
+    Success: <span id="success">0</span> |
+    Failure: <span id="failure">0</span>
+</div>
+
+<script>
+    // ✅ Data from Flask - Added 'safe' to ensure proper JSON parsing
+    const predictions = {{ predictions | tojson | safe }} || [];
+    let success = 0;
+    let failure = 0;
+
+    predictions.forEach(p => {
+        if (p.prediction === 1) success++;
+        else failure++;
+    });
+
+    const total = predictions.length;
+    document.getElementById('total').innerText = total;
+    document.getElementById('success').innerText = success;
+    document.getElementById('failure').innerText = failure;
+
+    const ctx = document.getElementById('resultChart').getContext('2d');
+
+    if (total === 0) {
+        ctx.font = "20px Arial";
+        ctx.fillStyle = "white";
+        ctx.textAlign = "center";
+        ctx.fillText("No data recorded yet", 275, 225);
+    } else {
+        const greenGradient = ctx.createLinearGradient(0, 0, 0, 400);
+        greenGradient.addColorStop(0, '#00ff88');
+        greenGradient.addColorStop(1, '#00aa44');
+
+        const redGradient = ctx.createLinearGradient(0, 0, 0, 400);
+        redGradient.addColorStop(0, '#ff4444');
+        redGradient.addColorStop(1, '#aa0000');
+
+        new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Success', 'Failure'],
+                datasets: [{
+                    data: [success, failure],
+                    backgroundColor: [greenGradient, redGradient],
+                    borderColor: '#001529',
+                    borderWidth: 4,
+                    hoverOffset: 25
+                }]
+            },
+            options: {
+                responsive: true,
+                cutout: '55%',
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { color: '#ffffff', font: { size: 14 }, usePointStyle: true, pointStyle: 'circle' }
+                    },
+                    title: {
+                        display: true,
+                        text: 'Launch Predictions Overview',
+                        color: '#00fff0',
+                        font: { size: 24, weight: 'bold' }
+                    }
+                }
+            }
+        });
+    }
+</script>
+</body>
+</html>

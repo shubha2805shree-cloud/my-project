@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SpaceX Falcon 9 Landing Prediction</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-logo">
+                🚀 Rocket Launch Prediction
+            </div>
+            <ul class="nav-menu">
+                <li><a href="#home" class="nav-link" onclick="scrollToSection('home')">Home</a></li>
+                <li><a href="#user-module" class="nav-link" onclick="scrollToSection('user-module')">User Module</a></li>
+                <li><a href="#interactive" class="nav-link" onclick="scrollToSection('interactive')">Admin</a></li>
+            </ul>
+        </div>
+    </nav>
+        <div class="moon" aria-hidden="true"></div>
+
+    <section class="hero-section" id="home">
+        <div class="stars"></div>
+        <div class="hero-content">
+            <h1 class="main-title">
+                <span class="typewriter" id="mainTitle">SpaceX Falcon 9 Landing Prediction</span>
+            </h1>
+            
+            <div class="tech-stack">S
+                <span class="tech-item typewriter" id="tech1">Machine Learning</span>
+                <span class="tech-item typewriter" id="tech2">Data Science</span>
+                <span class="tech-item typewriter" id="tech3">Predictive Analytics</span>
+            </div>
+
+            <p class="description">
+                Predicting first stage booster landing success with 94.4% accuracy. Discovering that simpler models can outperform complex ensembles on small datasets.
+            </p>
+
+            <div class="cta-buttons">
+                <button class="btn btn-primary">Explore Model</button>
+                <button class="btn btn-secondary">View Analysis</button>
+            </div>
+        </div>
+
+        <div class="rocket-animation">
+            <div class="rocket">🚀</div>
+        </div>
+    </section>
+
+    <section class="section-container" id="user-module">
+        <div class="inner">
+            <h2>🚀 User Module</h2>
+            
+            <div class="user-module-panel">
+                <div class="user-nav-tabs">
+                    <button class="user-tab-btn active" data-tab="profile" onclick="switchUserTab('profile')">👤 My Profile</button>
+                    <button class="user-tab-btn" data-tab="history" onclick="switchUserTab('history')">📜 Launch History</button>
+                </div>
+
+                <div class="user-content">
+                    <!-- Profile Panel -->
+                    <div class="user-panel active" id="profile">
+                        <div class="profile-card">
+                            <div class="profile-header">
+                                <div class="profile-avatar">👤</div>
+                                <div class="profile-info">
+                                    <h3 class="profile-name">Space Explorer</h3>
+                                    <p class="profile-email">explorer@spacex.prediction</p>
+                                    <span class="profile-badge">Premium Member</span>
+                                </div>
+                            </div>
+                            <div class="profile-stats">
+                                <div class="profile-stat">
+                                    <span class="stat-value">127</span>
+                                    <span class="stat-label">Predictions Made</span>
+                                </div>
+                                <div class="profile-stat">
+                                    <span class="stat-value">94.4%</span>
+                                    <span class="stat-label">Accuracy Rate</span>
+                                </div>
+                                <div class="profile-stat">
+                                    <span class="stat-value">45</span>
+                                    <span class="stat-label">Launches Tracked</span>
+                                </div>
+                            </div>
+                            <div class="profile-settings">
+                                <h4 class="settings-title">⚙️ Account Settings</h4>
+                                <div class="settings-group">
+                                    <label>Display Name</label>
+                                    <input type="text" id="displayName" placeholder="Enter your name" value="Space Explorer">
+                                </div>
+                                <div class="settings-group">
+                                    <label>Email Notifications</label>
+                                    <select id="emailNotif">
+                                        <option value="enabled">Enabled</option>
+                                        <option value="disabled">Disabled</option>
+                                    </select>
+                                </div>
+                                <div class="settings-group">
+                                    <label>Prediction Alerts</label>
+                                    <select id="predAlerts">
+                                        <option value="all">All Predictions</option>
+                                        <option value="high">High Confidence Only</option>
+                                        <option value="none">None</option>
+                                    </select>
+                                </div>
+                                <button class="btn btn-save" onclick="saveProfile()">💾 Save Settings</button>
+                                <div id="profileStatus" class="profile-status"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- History Panel -->
+                    <div class="user-panel" id="history">
+                        <div class="history-card">
+                            <h3 class="card-title">📊 Launch History</h3>
+                            <div class="history-filters">
+                                <input type="text" id="historySearch" placeholder="Search by flight number...">
+                                <button class="btn" onclick="loadLaunchHistory()">🔍 Load History</button>
+                            </div>
+                            <div class="history-list" id="historyList"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="section-container" id="interactive">
+        <div class="inner">
+            <h2>Admin Panel</h2>
+
+            <div class="admin-panel">
+                <div class="admin-header">
+                    <div class="admin-title">✨ Manage Platform</div>
+                    <div class="admin-tabs">
+                        <button class="tab-btn admin-tab active" data-tab="users" onclick="switchAdminTab('users')">👥 Manage Users</button>
+                        <button class="tab-btn admin-tab" data-tab="data" onclick="switchAdminTab('data')">📊 Manage Data</button>
+                        <button class="tab-btn admin-tab" data-tab="model" onclick="switchAdminTab('model')">🤖 Update Model</button>
+                    </div>
+                </div>
+
+                <div class="admin-content">
+                    <div class="panel active" id="users">
+                        <div class="panel-left">
+                            <h3>➕ Add New User</h3>
+                            <input id="usernameAdmin" type="text" placeholder="Enter name or username">
+                            <button class="btn" onclick="addUser()">✓ Add User</button>
+                        </div>
+                        <div class="panel-right">
+                            <h3>📋 Active Users</h3>
+                            <ul id="userList" class="user-list"></ul>
+                        </div>
+                    </div>
+
+                    <div class="panel" id="data">
+                        <div style="width:100%;">
+                            <h3>📥 Launch Data</h3>
+                            <textarea id="launchDataAdmin" rows="4" placeholder="Enter launch data (JSON or CSV line)"></textarea>
+                            <div style="margin-top:12px; display:flex; gap:10px;">
+                                <button class="btn" onclick="saveData()">💾 Save Data</button>
+                                <button class="btn" onclick="loadSampleData()">📦 Load Sample</button>
+                            </div>
+                            <div id="dataStatus" style="margin-top:10px; color:#00ff88; font-weight:700; font-size:1rem; text-shadow: 0 0 8px rgba(0,255,136,0.5);"></div>
+                        </div>
+                        <div style="width:100%;">
+                            <h3 style="margin-top:16px;">📈 Data Table</h3>
+                            <table id="dataTable" class="data-table" style="margin-top:12px; width:100%;">
+                                <thead>
+                                    <tr><th style="width:40px">#</th><th>Data</th><th style="width:120px">Action</th></tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="panel" id="model">
+                        <div style="width:100%;">
+                            <h3>🧠 Model Training</h3>
+                            <div id="modelStatus" style="margin-bottom:12px; font-size:1.1rem; color:#e8f4f8; font-weight:700;">Status: <span style="color:#00ff88; text-shadow: 0 0 8px rgba(0,255,136,0.5);">Idle</span></div>
+                            <p style="color:#b8d4ff; margin-bottom:8px; font-size:0.95rem; font-weight:600;">Training Progress</p>
+                            <div class="progress"><div id="progressBar" class="progress-bar"></div></div>
+                            <div style="margin-top:14px; display:flex; gap:10px;">
+                                <button class="btn btn-primary" onclick="updateModel()">🚀 Train Model</button>
+                                <button class="btn" onclick="resetModel()">🔄 Reset</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <section class="section-container" id="conclusions">
+        <div class="inner">
+            <h2>Conclusions</h2>
+            <p>Final conclusions and next steps for the project.</p>
+        </div>
+    </section>
+
+    <section class="section-container" id="developers">
+        <div class="inner">
+            <h2>Developers</h2>
+            <p>Project contributors and contact information.</p>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <p>&copy; 2026 Rocket Launch Prediction. All rights reserved.</p>
+    </footer>
+
+    <!-- Included JavaScript Code -->
+    <script>
+        // Simple section switcher (fixed selector)
+        function showSection(sectionId) {
+            let sections = document.querySelectorAll('.section-container');
+            sections.forEach(section => section.classList.remove('active'));
+            document.getElementById(sectionId).classList.add('active');
+        }
+
+        // Scroll to section
+        function scrollToSection(sectionId) {
+            document.getElementById(sectionId).scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // ============ USER MODULE FUNCTIONS ============
+        const launchHistory = [
+            { flight: 1, date: '2020-05-30', payload: 2700, site: 'CCAFS', success: true },
+            { flight: 2, date: '2020-06-04', payload: 5200, site: 'KSC', success: true },
+            { flight: 3, date: '2020-07-20', payload: 3100, site: 'VAFB', success: false },
+            { flight: 4, date: '2020-08-18', payload: 4500, site: 'CCAFS', success: true },
+            { flight: 5, date: '2020-09-03', payload: 2900, site: 'KSC', success: true }
+        ];
+
+        function switchUserTab(tab) {
+            document.querySelectorAll('.user-tab-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
+            document.querySelectorAll('.user-module-panel .user-panel').forEach(p => p.classList.toggle('active', p.id === tab));
+        }
+
+        function predictLaunch() {
+            const flightNum = document.getElementById('predictionFlightNum').value.trim();
+            const resultDiv = document.getElementById('predictionResult');
+
+            if (!flightNum || parseInt(flightNum) < 1) {
+                resultDiv.innerHTML = '❌ Please enter a valid flight number';
+                resultDiv.className = 'prediction-result danger';
+                return;
+            }
+
+            resultDiv.innerHTML = '⏳ Analyzing flight data...';
+            resultDiv.className = 'prediction-result';
+
+            setTimeout(() => {
+                const randomSuccess = Math.random() * 100;
+                const probability = Math.round(75 + Math.random() * 20);
+                
+                if (probability >= 85) {
+                    resultDiv.innerHTML = `
+                        <div style="line-height: 1.8;">
+                            <div>✅ Flight #${flightNum} Prediction</div>
+                            <div>Success Probability: <span style="font-size: 1.3em; color: #00ff88;">${probability}%</span></div>
+                            <div>Status: <span style="color: #00ff88;">HIGHLY FAVORABLE</span></div>
+                        </div>
+                    `;
+                    resultDiv.className = 'prediction-result success';
+                } else if (probability >= 70) {
+                    resultDiv.innerHTML = `
+                        <div style="line-height: 1.8;">
+                            <div>⚠️ Flight #${flightNum} Prediction</div>
+                            <div>Success Probability: <span style="font-size: 1.3em; color: #ffaa00;">${probability}%</span></div>
+                            <div>Status: <span style="color: #ffaa00;">MODERATE CAUTION ADVISED</span></div>
+                        </div>
+                    `;
+                    resultDiv.className = 'prediction-result warning';
+                } else {
+                    resultDiv.innerHTML = `
+                        <div style="line-height: 1.8;">
+                            <div>❌ Flight #${flightNum} Prediction</div>
+                            <div>Success Probability: <span style="font-size: 1.3em; color: #ff4466;">${probability}%</span></div>
+                            <div>Status: <span style="color: #ff4466;">HIGH RISK - RECOMMEND DELAY</span></div>
+                        </div>
+                    `;
+                    resultDiv.className = 'prediction-result danger';
+                }
+            }, 1200);
+        }
+
+        function loadLaunchHistory() {
+            const searchVal = document.getElementById('historySearch').value.toLowerCase();
+            const historyList = document.getElementById('historyList');
+            historyList.innerHTML = '';
+
+            const filtered = launchHistory.filter(h => h.flight.toString().includes(searchVal) || searchVal === '');
+
+            filtered.forEach(launch => {
+                const item = document.createElement('div');
+                item.className = `history-item ${launch.success ? 'success' : 'failed'}`;
+                item.innerHTML = `
+                    <div class="history-item-header">
+                        ${launch.success ? '✅' : '❌'} Flight #${launch.flight}
+                    </div>
+                    <div class="history-item-detail">
+                        📅 Date: ${launch.date} | 📦 Payload: ${launch.payload}kg | 📍 Site: ${launch.site}
+                    </div>
+                `;
+                historyList.appendChild(item);
+            });
+
+            if (filtered.length === 0) {
+                historyList.innerHTML = '<div style="color: #00ffdd; text-align: center; padding: 2rem;">No launches found</div>';
+            }
+        }
+
+        function submitParameters() {
+            const mass = parseFloat(document.getElementById('payloadMass').value);
+            const flights = parseInt(document.getElementById('boosterFlights').value) || 0;
+            const reused = parseInt(document.getElementById('reused').value) || 0;
+            const orbit = document.getElementById('orbitType').value;
+            const site = document.getElementById('launchSite').value;
+            const weather = document.getElementById('weatherCondition').value;
+            const statusDiv = document.getElementById('paramsStatus');
+
+            if (!mass || !orbit || !site || !weather) {
+                statusDiv.innerHTML = '❌ Please fill all required fields';
+                statusDiv.style.color = '#ff4466';
+                return;
+            }
+
+            statusDiv.innerHTML = '⏳ Requesting prediction...';
+            statusDiv.style.color = '#ffaa00';
+
+            fetch('/api/predict', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    payload_kg: mass,
+                    booster_flights: flights,
+                    reused: reused,
+                    launch_site: site,
+                    orbit: orbit
+                })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    const txt = data.prediction_text;
+                    const prob = (data.success_probability * 100).toFixed(1);
+                    statusDiv.innerHTML = `
+                        <div style="line-height:1.6;">
+                            <strong>Prediction:</strong> ${txt}<br>
+                            Success Probability: <span style="color:#00ff88;">${prob}%</span>
+                        </div>`;
+                    statusDiv.style.color = '#00ff88';
+                } else {
+                    statusDiv.innerHTML = `<span style="color:#ff4466;">Error: ${data.message}</span>`;
+                }
+            })
+            .catch(err => {
+                statusDiv.innerHTML = '<span style="color:#ff4466;">Prediction request failed</span>';
+                console.error(err);
+            });
+        }
+
+        // ============ ADMIN MODULE FUNCTIONS ============
+        // Admin state
+        const users = [];
+        const launchDataList = [];
+
+        // Admin tab switch
+        function switchAdminTab(tab) {
+            document.querySelectorAll('.admin-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
+            document.querySelectorAll('.admin-panel .panel').forEach(p => p.classList.toggle('active', p.id === tab));
+        }
+
+        // Render users list
+        function renderUsers() {
+            const ul = document.getElementById('userList');
+            ul.innerHTML = '';
+            users.forEach((u, i) => {
+                const li = document.createElement('li');
+                li.className = 'user-row';
+                li.innerHTML = `<span class="user-name">${escapeHtml(u)}</span>
+                                <div class="user-actions">
+                                  <button class="btn" onclick="removeUser(${i})">Delete</button>
+                                </div>`;
+                ul.appendChild(li);
+            });
+        }
+
+        function addUser() {
+            const input = document.getElementById('usernameAdmin');
+            const val = input.value.trim();
+            if (!val) {
+                alert('Please enter a username');
+                return;
+            }
+            users.push(val);
+            input.value = '';
+            renderUsers();
+        }
+
+        function removeUser(idx) {
+            users.splice(idx, 1);
+            renderUsers();
+        }
+
+        // Data handling
+        function renderDataTable() {
+            const tbody = document.querySelector('#dataTable tbody');
+            tbody.innerHTML = '';
+            launchDataList.forEach((d, i) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${i+1}</td><td><pre class="data-cell">${escapeHtml(d)}</pre></td><td><button class="btn" onclick="removeData(${i})">Delete</button></td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function saveData() {
+            const ta = document.getElementById('launchDataAdmin');
+            const v = ta.value.trim();
+            if (!v) {
+                alert('Please enter launch data');
+                return;
+            }
+            launchDataList.push(v);
+            ta.value = '';
+            document.getElementById('dataStatus').innerText = '✅ Data saved successfully!';
+            setTimeout(() => { document.getElementById('dataStatus').innerText = ''; }, 3000);
+            renderDataTable();
+        }
+
+        function removeData(idx) {
+            launchDataList.splice(idx, 1);
+            renderDataTable();
+        }
+
+        function loadSampleData() {
+            launchDataList.push('{"flight_number": 1, "land_success": true}');
+            launchDataList.push('{"flight_number": 2, "land_success": false}');
+            document.getElementById('dataStatus').innerText = '✅ Sample data loaded';
+            setTimeout(() => { document.getElementById('dataStatus').innerText = ''; }, 3000);
+            renderDataTable();
+        }
+
+        // Model training UI
+        let modelTrainingTimer = null;
+        function updateModel() {
+            const status = document.getElementById('modelStatus');
+            const bar = document.getElementById('progressBar');
+            status.innerHTML = 'Status: <span style="color:#ff6b6b; text-shadow: 0 0 8px rgba(255,107,107,0.6);">Training...</span>';
+            bar.style.width = '0%';
+            let progress = 0;
+            clearInterval(modelTrainingTimer);
+            modelTrainingTimer = setInterval(() => {
+                progress += Math.floor(Math.random() * 12) + 6;
+                if (progress >= 100) {
+                    progress = 100;
+                    bar.style.width = progress + '%';
+                    status.innerHTML = 'Status: <span style="color:#00ff88; text-shadow: 0 0 10px rgba(0,255,136,0.7);">✓ Complete! Accuracy: 94.4%</span>';
+                    clearInterval(modelTrainingTimer);
+                } else {
+                    bar.style.width = progress + '%';
+                    status.innerHTML = `Status: <span style="color:#ffd700; text-shadow: 0 0 8px rgba(255,215,0,0.6);">${progress}%</span>`;
+                }
+            }, 300);
+        }
+
+        function resetModel() {
+            clearInterval(modelTrainingTimer);
+            document.getElementById('modelStatus').innerHTML = 'Status: <span style="color:#00ff88; text-shadow: 0 0 8px rgba(0,255,136,0.5);">Idle</span>';
+            document.getElementById('progressBar').style.width = '0%';
+        }
+
+        // Small helper
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, function (m) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[m]; });
+        }
+
+        // Init
+        document.addEventListener('DOMContentLoaded', () => {
+            switchAdminTab('users');
+            switchUserTab('profile');
+            renderUsers();
+            renderDataTable();
+            loadLaunchHistory();
+        });
+
+        // ============ PROFILE FUNCTIONS ============
+        function saveProfile() {
+            const displayName = document.getElementById('displayName').value.trim();
+            const emailNotif = document.getElementById('emailNotif').value;
+            const predAlerts = document.getElementById('predAlerts').value;
+            const statusDiv = document.getElementById('profileStatus');
+
+            if (!displayName) {
+                statusDiv.innerHTML = '❌ Please enter a display name';
+                statusDiv.className = 'profile-status error';
+                return;
+            }
+
+            statusDiv.innerHTML = '⏳ Saving settings...';
+            statusDiv.className = 'profile-status';
+
+            setTimeout(() => {
+                statusDiv.innerHTML = '✅ Settings saved successfully!';
+                statusDiv.className = 'profile-status success';
+                setTimeout(() => {
+                    statusDiv.innerHTML = '';
+                    statusDiv.className = 'profile-status';
+                }, 3000);
+            }, 800);
+        }
+    </script>

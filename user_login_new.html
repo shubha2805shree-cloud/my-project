@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Login - SUPER Research Analyst Portal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/user_login.css') }}">
+    <script src="{{ url_for('static', filename='js/particles.js') }}"></script>
+</head>
+<body>
+    <canvas class="particle-bg" id="particle-canvas"></canvas>
+    <div class="rocket-float">🚀</div>
+    
+    <nav class="nav-back" aria-label="Navigation">
+        <a href="/" aria-label="Back to Home">← Back to Home</a>
+    </nav>
+    
+    <main class="login-container" role="main" aria-labelledby="login-title">
+        <header class="logo pulse-glow hologram-border">
+            <h1 id="login-title">Research Analyst Portal</h1>
+            <p>Login to make launch predictions</p>
+        </header>
+        
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert {{ category }}" role="alert" aria-live="assertive">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        
+        <form method="POST" novalidate aria-describedby="form-help" class="login-form">
+            <div class="form-group" role="group" aria-labelledby="email-label">
+                <label id="email-label" for="email">Email</label>
+                <div style="position: relative;">
+                    <span style="position: absolute; left: 1.2rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 1.2rem;">📧</span>
+                    <input 
+                        type="email" 
+                        id="email" 
+                        name="email" 
+                        required 
+                        placeholder="your.email@organization.com"
+                        aria-describedby="email-help"
+                        autocomplete="email"
+                        minlength="5"
+                    >
+                </div>
+                <small id="email-help" class="sr-only">Enter your work email address</small>
+            </div>
+            
+            <div class="form-group" role="group" aria-labelledby="password-label">
+                <label id="password-label" for="password">Password</label>
+                <div style="position: relative;">
+                    <span style="position: absolute; left: 1.2rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 1.2rem;">🔒</span>
+                    <input 
+                        type="password" 
+                        id="password" 
+                        name="password" 
+                        required 
+                        placeholder="Enter your password"
+                        aria-describedby="password-help"
+                        autocomplete="current-password"
+                        minlength="8"
+                    >
+                </div>
+                <small id="password-help" class="sr-only">Password must be at least 8 characters</small>
+            </div>
+            
+            <div class="remember-group">
+                <input type="checkbox" id="remember" name="remember" value="true">
+                <label for="remember">Remember me</label>
+            </div>
+            
+            <button type="submit" class="btn super-btn pulse-glow" aria-describedby="submit-help">
+                🚀 Login to Predict
+            </button>
+            <small id="submit-help" class="sr-only">Submit to login</small>
+        </form>
+        
+        <div class="links" role="contentinfo">
+            <p>New analyst? <a href="/user/register" aria-label="Go to user registration">Register here</a></p>
+            <a href="/forgot-password" class="forgot-link" aria-label="Reset your password">Forgot password?</a>
+        </div>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/user_login.js') }}"></script>
+</body>
+</html>
